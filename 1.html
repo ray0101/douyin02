@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>卡片信息编辑</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body { font-family: '微软雅黑', Arial, sans-serif; background: #f8f9fc; margin: 0; }
+    .container { max-width: 600px; margin: 30px auto; background: #fff; border-radius: 12px; box-shadow: 0 4px 24px #0001; padding: 24px; }
+    .user-info, .form-group { margin-bottom: 24px; }
+    .info-item { display: flex; justify-content: space-between; margin-bottom: 8px; }
+    .info-label { color: #888; }
+    .info-value { color: #333; }
+    .legal-notice { background: #f5f5f5; border-radius: 8px; padding: 12px; margin-bottom: 20px; }
+    .notice-title { color: #e67e22; font-weight: bold; }
+    .notice-content { color: #666; font-size: 14px; }
+    .input-group { margin-bottom: 18px; }
+    .label, .form-label { display: block; margin-bottom: 6px; color: #333; font-weight: 500; }
+    input, select, textarea { width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 6px; font-size: 16px; }
+    input[type='file'] { border: none; }
+    .card-type-selector { display: flex; gap: 8px; flex-wrap: wrap; }
+    .card-type-item { padding: 4px 12px; border-radius: 6px; background: #f5f5f5; color: #3498db; cursor: pointer; border: 1px solid #e0e0e0; margin-bottom: 4px; }
+    .card-type-item.selected { background: #3498db; color: #fff; }
+    .card-type-item.disabled { color: #bbb; background: #eee; cursor: not-allowed; }
+    .type-points { font-size: 12px; color: #e67e22; margin-left: 4px; }
+    .points-notice { font-size: 12px; color: #e67e22; margin-left: 8px; }
+    .highlight-points { color: #d35400; font-weight: bold; }
+    .image-preview, .redirect-image-preview { margin: 8px 0; text-align: center; }
+    .image-preview img, .redirect-image-preview img { max-width: 100%; border-radius: 8px; }
+    .image-overlay, .redirect-image-overlay { position: absolute; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.3); color:#fff; display:flex; align-items:center; justify-content:center; border-radius:8px; opacity:0; transition:.2s; }
+    .image-preview:hover .image-overlay, .redirect-image-preview:hover .redirect-image-overlay { opacity:1; }
+    .upload-btn, .redirect-upload-btn { color: #aaa; font-size: 14px; padding: 16px 0; }
+    .upload-text, .redirect-upload-text { display: block; margin-bottom: 4px; }
+    .upload-tip, .redirect-upload-tip { font-size: 12px; color: #bbb; }
+    .color-picker { display: flex; align-items: center; gap: 8px; }
+    .color-preview { width: 28px; height: 28px; border-radius: 50%; border: 1px solid #ddd; cursor: pointer; }
+    .picker-trigger { padding: 2px 8px; background: #f5f5f5; border-radius: 4px; cursor: pointer; }
+    .quick-expire-buttons { display: flex; gap: 8px; margin-top: 8px; }
+    .quick-expire-btn { background: #eaf6ff; color: #3498db; border-radius: 6px; padding: 4px 12px; cursor: pointer; font-size: 14px; }
+    .quick-expire-btn:hover { background: #d0eaff; }
+    .redirect-type-selector { display: flex; gap: 8px; }
+    .redirect-type-item { padding: 4px 12px; border-radius: 6px; background: #f5f5f5; color: #3498db; cursor: pointer; border: 1px solid #e0e0e0; }
+    .redirect-type-item.selected { background: #3498db; color: #fff; }
+    .button-group { text-align: center; margin-top: 24px; }
+    .save-button { background: #3498db; color: #fff; border: none; border-radius: 6px; padding: 12px 32px; font-size: 18px; cursor: pointer; }
+    .save-button:disabled, .save-button.disabled { background: #ccc; cursor: not-allowed; }
+    /* 预览弹窗样式 */
+    .preview-mask { display: none; position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); align-items: center; justify-content: center; z-index: 1000; }
+    .preview-mask.show { display: flex; }
+    .preview-card { background: #fff; border-radius: 12px; padding: 24px; box-shadow: 0 4px 24px #0002; text-align: center; }
+    .preview-image { max-width: 300px; border-radius: 8px; }
+    .preview-title { font-size: 20px; font-weight: bold; margin: 12px 0 6px; }
+    .preview-subtitle { color: #888; margin-bottom: 8px; }
+    .preview-close { position: absolute; top: 20px; right: 40px; font-size: 32px; color: #fff; cursor: pointer; }
+    .expire-header { display: flex; align-items: center; justify-content: space-between; }
+    .reset-expire { color: #3498db; cursor: pointer; font-size: 14px; }
+    .button-group-inline { display: flex; gap: 8px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- 用户信息区域 -->
+    <div class="user-info">
+      <div class="info-item"><span class="info-label">用户ID</span><span class="info-value" id="userId">10001</span></div>
+      <div class="info-item"><span class="info-label">用户身份</span><span class="info-value" id="userRole">普通用户</span></div>
+      <div class="info-item"><span class="info-label">剩余积分</span><span class="info-value" id="userPoints">200</span></div>
+    </div>
+
+    <!-- 声明提示 -->
+    <div class="legal-notice">
+      <span class="notice-title">声明：</span>
+      <span class="notice-content">应公安部要求，我们将对外链进行检测，如发现违反法律法规（包括但不限于诈骗、色情、贷款、博彩、赌球、刷单等行为），则立即封禁相关账号，请知悉。</span>
+    </div>
+
+    <!-- 卡片信息表单 -->
+    <form id="cardForm" onsubmit="return saveCardInfo(event)">
+      <div class="form-group">
+        <!-- 卡片类型选择 -->
+        <div class="input-group">
+          <label class="label">卡片类型 <span class="points-notice" id="pointsNotice"></span></label>
+          <div class="card-type-selector" id="cardTypeSelector"></div>
+        </div>
+        <!-- 标题 -->
+        <div class="input-group">
+          <label class="label" id="titleLabel">大标题</label>
+          <input type="text" id="title" placeholder="请输入大标题" maxlength="20">
+        </div>
+        <!-- 特殊类型字段（中间文字/文字颜色） -->
+        <div class="input-group" id="customContentGroup" style="display:none;">
+          <label class="form-label">中间文字</label>
+          <input type="text" id="customContent" placeholder="请输入自定义内容" maxlength="50">
+        </div>
+        <div class="input-group" id="textColorGroup" style="display:none;">
+          <label class="form-label">文字颜色</label>
+          <div class="color-picker">
+            <div class="color-preview" id="colorPreview" style="background-color: #333;" onclick="showColorPicker()"></div>
+            <select id="colorList" onchange="onTextColorChange()">
+              <option value="#333">黑色</option>
+              <option value="#e74c3c">红色</option>
+              <option value="#3498db">蓝色</option>
+              <option value="#27ae60">绿色</option>
+              <option value="#f1c40f">黄色</option>
+            </select>
+          </div>
+        </div>
+        <!-- 副标题 -->
+        <div class="input-group" id="subtitleGroup">
+          <label class="label" id="subtitleLabel">小标题</label>
+          <input type="text" id="subtitle" placeholder="请输入小标题" maxlength="20">
+        </div>
+        <!-- 卡片图片上传 -->
+        <div class="input-group" id="imageGroup">
+          <label class="label">卡片图片</label>
+          <input type="file" id="imageUpload" accept="image/*" onchange="previewImage(event)">
+          <div class="image-preview" id="imagePreview"></div>
+        </div>
+        <!-- 到期时间选择 -->
+        <div class="input-group" id="expireGroup" style="display:none;">
+          <div class="expire-header">
+            <label class="label">到期时间</label>
+            <span class="reset-expire" id="resetExpire" onclick="resetExpireTime()" style="display:none;">重置</span>
+          </div>
+          <input type="date" id="expireTime" onchange="onExpireChange()">
+          <div class="quick-expire-buttons">
+            <div class="quick-expire-btn" onclick="setQuickExpire(7)">+7天</div>
+            <div class="quick-expire-btn" onclick="setQuickExpire(30)">+1月</div>
+            <div class="quick-expire-btn" onclick="setQuickExpire(365)">+1年</div>
+          </div>
+        </div>
+        <!-- 跳转类型 -->
+        <div class="input-group" id="redirectTypeGroup" style="display:none;">
+          <label class="label">跳转类型</label>
+          <div class="redirect-type-selector">
+            <div class="redirect-type-item selected" data-type="0" onclick="selectRedirectType(0)">外链</div>
+            <div class="redirect-type-item" data-type="1" onclick="selectRedirectType(1)">腾讯优码</div>
+          </div>
+        </div>
+        <!-- 跳转链接 -->
+        <div class="input-group" id="jumpLinkGroup" style="display:none;">
+          <label class="label" id="jumpLinkLabel">跳转链接</label>
+          <input type="text" id="jumpLink" placeholder="请输入跳转链接">
+        </div>
+        <!-- 优码展示图片上传 -->
+        <div class="input-group" id="redirectImgGroup" style="display:none;">
+          <label class="label">优码展示图片</label>
+          <input type="file" id="redirectImgUpload" accept="image/*" onchange="previewRedirectImage(event)">
+          <div class="redirect-image-preview" id="redirectImagePreview"></div>
+        </div>
+        <!-- 接收者ID -->
+        <div class="input-group" id="reciverIdGroup" style="display:none;">
+          <label class="label">接收者ID</label>
+          <input type="text" id="reciver_id" placeholder="请输入接收者ID">
+        </div>
+        <!-- 备注 -->
+        <div class="input-group">
+          <label class="label">备注(仅作为个人记录信息用,不会显示在卡片上)</label>
+          <input type="text" id="remark" placeholder="请输入备注信息">
+        </div>
+      </div>
+      <div class="button-group">
+        <button type="submit" class="save-button" id="saveBtn">制作卡片</button>
+        <button type="button" class="save-button" style="background:#aaa;margin-left:10px;" onclick="showPreview()">预览</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- 预览弹窗 -->
+  <div class="preview-mask" id="previewMask" onclick="hidePreview()">
+    <div class="preview-card" onclick="event.stopPropagation()">
+      <img src="" alt="预览图片" class="preview-image" id="previewImg">
+      <div class="preview-title" id="previewTitle"></div>
+      <div class="preview-subtitle" id="previewSubtitle"></div>
+      <div class="preview-link" id="previewLink"></div>
+    </div>
+    <div class="preview-close" onclick="hidePreview()">×</div>
+  </div>
+
+  <script>
+    // 卡片类型数据（模拟）
+    const cardTypes = [
+      { code: 0, cardTypeName: '普通卡片', spendPoints: 10, display: true },
+      { code: 2, cardTypeName: '笔记卡', spendPoints: 0, display: true },
+      { code: 3, cardTypeName: '高级跳转卡', spendPoints: 20, display: true },
+      { code: 4, cardTypeName: '评论卡', spendPoints: 0, display: true },
+      { code: 6, cardTypeName: '回调跳转卡', spendPoints: 15, display: true },
+      { code: 7, cardTypeName: '链接小码卡', spendPoints: 5, display: true },
+      { code: 10, cardTypeName: '其他类型', spendPoints: 0, display: true }
+    ];
+    let selectedCardType = 0;
+    let redirectType = 0;
+
+    // 初始化卡片类型选择器
+    function renderCardTypeSelector() {
+      const selector = document.getElementById('cardTypeSelector');
+      selector.innerHTML = '';
+      cardTypes.forEach(item => {
+        const div = document.createElement('div');
+        div.className = 'card-type-item' + (selectedCardType === item.code ? ' selected' : '') + (!item.display ? ' disabled' : '');
+        div.innerHTML = item.cardTypeName + (item.spendPoints > 0 ? `<span class="type-points">(${item.spendPoints}积分)</span>` : '<span class="type-points">(免积分)</span>');
+        div.onclick = () => {
+          if (!item.display) return;
+          selectedCardType = item.code;
+          renderCardTypeSelector();
+          updateFormByCardType();
+        };
+        selector.appendChild(div);
+      });
+      updatePointsNotice();
+    }
+
+    // 更新消耗积分提示
+    function updatePointsNotice() {
+      const notice = document.getElementById('pointsNotice');
+      const type = cardTypes.find(t => t.code === selectedCardType);
+      if (type && type.spendPoints > 0) {
+        notice.innerHTML = `（制作消耗 <span class="highlight-points">${type.spendPoints}</span> 积分）`;
+      } else {
+        notice.innerHTML = '（无需积分）';
+      }
+    }
+
+    // 根据卡片类型显示/隐藏相关字段
+    function updateFormByCardType() {
+      // 标题、副标题
+      document.getElementById('titleLabel').innerText = selectedCardType === 4 ? '顶部文字' : '大标题';
+      document.getElementById('subtitleLabel').innerText = selectedCardType === 4 ? '底部文字' : '小标题';
+      // 中间文字和颜色
+      document.getElementById('customContentGroup').style.display = (selectedCardType === 0 || selectedCardType === 6) ? '' : 'none';
+      document.getElementById('textColorGroup').style.display = (selectedCardType === 0 || selectedCardType === 6) ? '' : 'none';
+      // 副标题
+      document.getElementById('subtitleGroup').style.display = (selectedCardType !== 2 && selectedCardType !== 10) ? '' : 'none';
+      // 图片
+      document.getElementById('imageGroup').style.display = (selectedCardType !== 10) ? '' : 'none';
+      // 到期时间
+      document.getElementById('expireGroup').style.display = ([2,3,6,7,10].includes(selectedCardType)) ? '' : 'none';
+      // 跳转类型
+      document.getElementById('redirectTypeGroup').style.display = ([3,6,7].includes(selectedCardType)) ? '' : 'none';
+      // 跳转链接
+      document.getElementById('jumpLinkGroup').style.display = ([2,3,4,6,7,10].includes(selectedCardType) && redirectType === 0) ? '' : 'none';
+      document.getElementById('jumpLinkLabel').innerText = selectedCardType === 2 ? '笔记ID或分享内容' : '跳转链接';
+      // 优码展示图片
+      document.getElementById('redirectImgGroup').style.display = ([3,6,7].includes(selectedCardType) && redirectType === 1) ? '' : 'none';
+      // 接收者ID
+      document.getElementById('reciverIdGroup').style.display = (selectedCardType === 6) ? '' : 'none';
+    }
+
+    // 跳转类型选择
+    function selectRedirectType(type) {
+      redirectType = type;
+      document.querySelectorAll('.redirect-type-item').forEach((el, idx) => {
+        el.classList.toggle('selected', idx === type);
+      });
+      updateFormByCardType();
+    }
+
+    // 颜色选择
+    function showColorPicker() {
+      document.getElementById('colorList').focus();
+    }
+    function onTextColorChange() {
+      const color = document.getElementById('colorList').value;
+      document.getElementById('colorPreview').style.backgroundColor = color;
+    }
+
+    // 图片预览
+    function previewImage(event) {
+      const file = event.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          document.getElementById('imagePreview').innerHTML = '<img src=\"' + e.target.result + '\" />';
+          document.getElementById('previewImg').src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+    }
+    function previewRedirectImage(event) {
+      const file = event.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          document.getElementById('redirectImagePreview').innerHTML = '<img src=\"' + e.target.result + '\" />';
+        };
+        reader.readAsDataURL(file);
+      }
+    }
+
+    // 快速设置到期时间
+    function setQuickExpire(days) {
+      const date = new Date();
+      date.setDate(date.getDate() + days);
+      document.getElementById('expireTime').value = date.toISOString().slice(0,10);
+      document.getElementById('resetExpire').style.display = '';
+    }
+    function resetExpireTime() {
+      document.getElementById('expireTime').value = '';
+      document.getElementById('resetExpire').style.display = 'none';
+    }
+    function onExpireChange() {
+      document.getElementById('resetExpire').style.display = document.getElementById('expireTime').value ? '' : 'none';
+    }
+
+    // 保存卡片信息（这里只做演示，实际应提交到后端）
+    function saveCardInfo(event) {
+      event.preventDefault();
+      document.getElementById('saveBtn').disabled = true;
+      document.getElementById('saveBtn').innerText = '提交中...';
+      setTimeout(() => {
+        alert('卡片信息已保存！（这里只是演示）');
+        document.getElementById('saveBtn').disabled = false;
+        document.getElementById('saveBtn').innerText = '制作卡片';
+      }, 1200);
+      return false;
+    }
+
+    // 预览弹窗
+    function showPreview() {
+      document.getElementById('previewTitle').innerText = document.getElementById('title').value || '未设置标题';
+      document.getElementById('previewSubtitle').innerText = document.getElementById('subtitle').value || '未设置副标题';
+      document.getElementById('previewLink').innerText = document.getElementById('jumpLink').value || '';
+      document.getElementById('previewImg').src = document.querySelector('#imagePreview img')?.src || '';
+      document.getElementById('previewMask').classList.add('show');
+    }
+    function hidePreview() {
+      document.getElementById('previewMask').classList.remove('show');
+    }
+
+    // 初始化
+    renderCardTypeSelector();
+    updateFormByCardType();
+    onTextColorChange();
+  </script>
+</body>
+</html>
